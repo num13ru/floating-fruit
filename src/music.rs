@@ -24,6 +24,32 @@ impl PlayerState {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RepeatMode {
+    Off,
+    All,
+    One,
+}
+
+impl RepeatMode {
+    fn parse(s: &str) -> Result<Self> {
+        match s.trim().to_lowercase().as_str() {
+            "off" => Ok(Self::Off),
+            "all" => Ok(Self::All),
+            "one" => Ok(Self::One),
+            other => Err(anyhow!("Unknown repeat mode: {:?}", other)),
+        }
+    }
+
+    fn as_applescript(&self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::All => "all",
+            Self::One => "one",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrackInfo {
     pub state: PlayerState,
@@ -34,6 +60,8 @@ pub struct TrackInfo {
     pub id: i64,
     pub position: f64,
     pub duration: f64,
+    pub shuffle_enabled: bool,
+    pub repeat: RepeatMode,
 }
 
 impl TrackInfo {
@@ -87,9 +115,11 @@ tell application "Music"
     set trackId to (id of t as text)
     set trackPos to (player position as text)
     set trackDur to (duration of t as text)
+    set trackShuffle to (shuffle enabled as text)
+    set trackRepeat to (song repeat as text)
 
     set AppleScript's text item delimiters to sep
-    return {trackState, trackTitle, trackArtist, trackAlbum, trackAlbumArtist, trackId, trackPos, trackDur} as text
+    return {trackState, trackTitle, trackArtist, trackAlbum, trackAlbumArtist, trackId, trackPos, trackDur, trackShuffle, trackRepeat} as text
 end tell
 "#;
 
@@ -111,7 +141,7 @@ end tell
     }
 
     let parts: Vec<&str> = stdout.split(FIELD_SEP).collect();
-    if parts.len() != 8 {
+    if parts.len() != 10 {
         return Err(anyhow!("Unexpected AppleScript output: {:?}", stdout));
     }
 
@@ -123,6 +153,9 @@ end tell
         .with_context(|| format!("Failed to parse position: {:?}", parts[6]))?;
     let duration: f64 = parse_locale_float(parts[7])
         .with_context(|| format!("Failed to parse duration: {:?}", parts[7]))?;
+    let shuffle_enabled = matches!(parts[8].trim().to_lowercase().as_str(), "true" | "1" | "yes");
+    let repeat = RepeatMode::parse(parts[9])
+        .with_context(|| format!("Failed to parse repeat mode: {:?}", parts[9]))?;
 
     Ok(Some(TrackInfo {
         state: PlayerState::parse(parts[0].trim())?,
@@ -133,6 +166,8 @@ end tell
         id,
         position,
         duration,
+        shuffle_enabled,
+        repeat,
     }))
 }
 
@@ -208,6 +243,8 @@ pub enum PlayerCommand {
     PlayPause,
     Next,
     Seek(f64),
+    SetShuffle(bool),
+    SetRepeat(RepeatMode),
 }
 
 pub fn send_command(cmd: PlayerCommand) -> Result<()> {
@@ -218,6 +255,15 @@ pub fn send_command(cmd: PlayerCommand) -> Result<()> {
         PlayerCommand::Seek(pos) => {
             anyhow::ensure!(pos.is_finite(), "Seek position must be finite, got {pos}");
             format!(r#"tell application "Music" to set player position to {pos}"#)
+        }
+        PlayerCommand::SetShuffle(enabled) => {
+            format!(
+                r#"tell application "Music" to set shuffle enabled to {}"#,
+                if enabled { "true" } else { "false" }
+            )
+        }
+        PlayerCommand::SetRepeat(mode) => {
+            format!(r#"tell application "Music" to set song repeat to {}"#, mode.as_applescript())
         }
     };
 
@@ -318,6 +364,8 @@ mod tests {
             id: 1,
             position: 0.0,
             duration: 10.0,
+            shuffle_enabled: false,
+            repeat: super::RepeatMode::Off,
         };
 
         assert_eq!(track.album_key(), "Album Artist\0Album");

@@ -416,6 +416,8 @@ mod tests {
             id,
             position: 0.0,
             duration: 100.0,
+            shuffle_enabled: false,
+            repeat: music::RepeatMode::Off,
         }
     }
 

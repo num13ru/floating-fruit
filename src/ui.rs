@@ -3,7 +3,7 @@ use std::time::Duration;
 use eframe::egui::{self, RichText};
 
 use crate::app::App;
-use crate::music::{PlayerCommand, PlayerState};
+use crate::music::{PlayerCommand, PlayerState, RepeatMode};
 
 const COVER_SIZE: f32 = 72.0;
 const COVER_ROUNDING: f32 = 8.0;
@@ -11,7 +11,7 @@ const BG_COLOR: egui::Color32 = egui::Color32::from_rgb(24, 24, 28);
 const PLACEHOLDER_COLOR: egui::Color32 = egui::Color32::from_rgb(45, 45, 52);
 const ERROR_TEXT_COLOR: egui::Color32 = egui::Color32::from_rgb(255, 140, 140);
 const CONTROL_COLOR: egui::Color32 = egui::Color32::from_gray(200);
-const CONTROL_HOVER_COLOR: egui::Color32 = egui::Color32::WHITE;
+const CONTROL_HOVER_COLOR: egui::Color32 = egui::Color32::from_rgb(255, 190, 60); // gold like lava hot highlight
 const CONTROL_PRESSED_COLOR: egui::Color32 = egui::Color32::from_gray(140);
 const CONTROL_FONT_SIZE: f32 = 16.0;
 const CONTROL_PADDING: egui::Vec2 = egui::vec2(10.0, 6.0);
@@ -139,14 +139,31 @@ impl eframe::App for App {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
 
-                        if control_button(ui, &mut *cache, "⏮").clicked() {
+                        if control_button(ui, &mut *cache, "🔀", track.shuffle_enabled).clicked() {
+                            pending_command = Some(PlayerCommand::SetShuffle(!track.shuffle_enabled));
+                        }
+                        if control_button(ui, &mut *cache, "⏮", false).clicked() {
                             pending_command = Some(PlayerCommand::Previous);
                         }
-                        if control_button(ui, &mut *cache, play_pause_label).clicked() {
+                        if control_button(ui, &mut *cache, play_pause_label, false).clicked() {
                             pending_command = Some(PlayerCommand::PlayPause);
                         }
-                        if control_button(ui, &mut *cache, "⏭").clicked() {
+                        if control_button(ui, &mut *cache, "⏭", false).clicked() {
                             pending_command = Some(PlayerCommand::Next);
+                        }
+                        let repeat_active = track.repeat != RepeatMode::Off;
+                        let repeat_icon = match track.repeat {
+                            RepeatMode::Off => "🔁",
+                            RepeatMode::All => "🔁",
+                            RepeatMode::One => "🔂",
+                        };
+                        if control_button(ui, &mut *cache, repeat_icon, repeat_active).clicked() {
+                            let next = match track.repeat {
+                                RepeatMode::Off => RepeatMode::All,
+                                RepeatMode::All => RepeatMode::One,
+                                RepeatMode::One => RepeatMode::Off,
+                            };
+                            pending_command = Some(PlayerCommand::SetRepeat(next));
                         }
                     });
                 } else if let Some(err) = &last_error_snapshot {
@@ -290,10 +307,13 @@ fn control_button(
     ui: &mut egui::Ui,
     cache: &mut crate::app::GalleyCache,
     label: &str,
+    active: bool,
 ) -> egui::Response {
     let font = egui::FontId::proportional(CONTROL_FONT_SIZE);
+    let active_color = egui::Color32::from_rgb(150, 35, 35); // lava red like seek state
+    let base_color = if active { active_color } else { CONTROL_COLOR };
     let base_galley =
-        crate::app::cached_galley(cache, ui.painter(), label, font.clone(), CONTROL_COLOR);
+        crate::app::cached_galley(cache, ui.painter(), label, font.clone(), base_color);
     let desired_size = base_galley.size() + CONTROL_PADDING * 2.0;
 
     let (rect, response) = ui.allocate_exact_size(desired_size, egui::Sense::click());
@@ -304,7 +324,7 @@ fn control_button(
         } else if response.hovered() {
             CONTROL_HOVER_COLOR
         } else {
-            CONTROL_COLOR
+            base_color
         };
 
         if response.hovered() {
