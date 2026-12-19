@@ -21,3 +21,4 @@ name = "Floating Fruit"
 identifier = "com.floating-fruit.app"
 icon = ["assets/icon.icns"]
 category = "Music"
+osx_info_plist_exts = ["assets/MusicUsage.plist.in"]

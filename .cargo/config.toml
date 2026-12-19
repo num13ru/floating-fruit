@@ -1,0 +1,3 @@
+[target.'cfg(target_os = "macos")']
+# Keep unused libraries from the build environment out of the app bundle.
+rustflags = ["-C", "link-arg=-Wl,-dead_strip_dylibs"]

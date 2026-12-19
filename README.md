@@ -43,7 +43,18 @@ The release profile is configured for a small binary (`strip`, `opt-level = "z"`
 
 ### Building with Nix
 
-With flakes enabled, `nix develop` provides Rust 1.97.1, Cargo, rustfmt, and Clippy.
+Build and open the macOS app on Apple Silicon or Intel Macs with flakes enabled.
+
+```bash
+nix build .#floating-fruit
+open "result/Applications/Floating Fruit.app"
+```
+
+You can copy `Floating Fruit.app` to your Applications folder. The bundle is
+ad hoc signed for local use. When macOS asks, allow Floating Fruit to control
+Music so it can display the current track and manage playback.
+
+`nix develop` provides Rust 1.97.1, Cargo, rustfmt, Clippy, cargo-bundle, and rcodesign.
 Use `nix develop .#mbx` to run Cargo through the shared Mr Boxington compiler cache.
 
 ```bash
@@ -54,16 +65,16 @@ nix develop .#mbx -c cargo build --locked --release
 By default, mbx moves an existing `target/` into its cache and leaves a symlink.
 Set `MBX_TARGET_VIEWS=0` to keep the directory in place.
 
-### macOS `.app` bundle
+### Building with cargo-bundle
 
-The `Cargo.toml` includes `[package.metadata.bundle]` for use with [cargo-bundle](https://github.com/burtonageo/cargo-bundle):
+In either Nix development shell, [cargo-bundle](https://github.com/burtonageo/cargo-bundle)
+creates the app under `target/`. Sign the bundle after each build.
 
 ```bash
-cargo install cargo-bundle
 cargo bundle --release
+rcodesign sign "target/release/bundle/osx/Floating Fruit.app"
+open "target/release/bundle/osx/Floating Fruit.app"
 ```
-
-This produces a `Floating Fruit.app` in `target/release/bundle/osx/`.
 
 ## Running
 

@@ -38,6 +38,11 @@
             ];
           };
 
+          devPackages = [
+            rust
+            pkgs.cargo-bundle
+            pkgs.rcodesign
+          ];
           mbxPackage = mbx.packages.${system}.mbx;
         in
         {
@@ -45,13 +50,10 @@
 
           devShells = {
             default = pkgs.mkShell {
-              packages = [ rust ];
+              packages = devPackages;
             };
             mbx = pkgs.mkShell {
-              packages = [
-                rust
-                mbxPackage
-              ];
+              packages = devPackages ++ [ mbxPackage ];
               shellHook = ''
                 export PATH="${mbxPackage}/libexec/mbx:$PATH"
               '';
