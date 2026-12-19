@@ -41,6 +41,19 @@ cargo build --release
 
 The release profile is configured for a small binary (`strip`, `opt-level = "z"`, LTO).
 
+### Building with Nix
+
+With flakes enabled, `nix develop` provides Rust 1.97.1, Cargo, rustfmt, and Clippy.
+Use `nix develop .#mbx` to run Cargo through the shared Mr Boxington compiler cache.
+
+```bash
+nix develop -c cargo build --locked --release
+nix develop .#mbx -c cargo build --locked --release
+```
+
+By default, mbx moves an existing `target/` into its cache and leaves a symlink.
+Set `MBX_TARGET_VIEWS=0` to keep the directory in place.
+
 ### macOS `.app` bundle
 
 The `Cargo.toml` includes `[package.metadata.bundle]` for use with [cargo-bundle](https://github.com/burtonageo/cargo-bundle):
